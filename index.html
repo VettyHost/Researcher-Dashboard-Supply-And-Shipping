@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supplies & Shipping Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-blue: #4a90e2;
+            --primary-hover: #357abd;
+            --bg-light: #f4f6f9;
+            --border-color: #e0e0e0;
+            --text-dark: #333;
+            --text-grey: #666;
+            /* Status Colors */
+            --status-cancelled: #95a5a6;
+            --status-delivered: #2ecc71;
+            --status-confirmed: #1abc9c;
+            --status-ordered: #3498db;
+            --status-shipped: #f39c12;
+        }
+
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        
+        body { margin: 0; padding: 20px; background-color: var(--bg-light); }
+
+        h2 { text-align: center; color: var(--text-dark); margin-bottom: 20px; }
+
+        /* --- Filters --- */
+        .filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            background: #fff;
+            padding: 15px;
+            border-radius: 6px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+            align-items: center;
+        }
+
+        .filter-input {
+            padding: 8px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 13px;
+            flex: 1;
+            min-width: 120px;
+            outline: none;
+        }
+        .filter-input:focus { border-color: var(--primary-blue); }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 500;
+            color: white;
+            font-size: 13px;
+            transition: background 0.2s;
+        }
+        .btn-primary { background-color: var(--primary-blue); }
+        .btn-primary:hover { background-color: var(--primary-hover); }
+        .btn-clear { background-color: #0d6efd; }
+        .btn-secondary { background-color: var(--text-grey); }
+
+        /* --- Custom Data Grid (AJ Grid Style) --- */
+        .grid-wrapper {
+            background: #fff;
+            border-radius: 6px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            overflow: hidden;
+            position: relative;
+            border: 1px solid var(--border-color);
+        }
+
+        .grid-scroll {
+            overflow-x: auto;
+            width: 100%;
+        }
+
+        table {
+            border-collapse: separate;
+            border-spacing: 0;
+            min-width: 100%;
+            width: max-content; 
+            table-layout: fixed; /* Crucial for resizing */
+        }
+
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+            border-right: 1px solid #f0f0f0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Header Styling & Drag/Resize */
+        th {
+            background-color: #f8f9fa;
+            color: #444;
+            font-weight: 600;
+            font-size: 13px;
+            position: relative;
+            user-select: none;
+            cursor: grab; /* Indicates draggable */
+        }
+
+        th:active { cursor: grabbing; background-color: #e9ecef; }
+
+        /* The Resize Handle */
+        .resizer {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 5px;
+            height: 100%;
+            cursor: col-resize;
+            background: transparent;
+            z-index: 10;
+        }
+        .resizer:hover, .resizing {
+            background: var(--primary-blue); 
+        }
+
+        /* Hover Effect for Rows */
+        tr:hover td { background-color: #f1f7ff; }
+
+        /* --- Status Badges --- */
+        .status-badge {
+            padding: 4px 10px;
+            border-radius: 12px;
+            color: white;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            display: inline-block;
+            min-width: 80px;
+            text-align: center;
+        }
+        .status-cancelled { background-color: var(--status-cancelled); }
+        .status-delivered { background-color: var(--status-delivered); }
+        .status-confirmed { background-color: var(--status-confirmed); }
+        .status-ordered { background-color: var(--status-ordered); }
+        .status-shipped { background-color: var(--status-shipped); }
+
+        /* --- Actions --- */
+        .action-link {
+            color: var(--primary-blue);
+            text-decoration: none;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .action-link:hover { text-decoration: underline; }
+        
+        .action-link.disabled {
+            color: #ccc;
+            cursor: not-allowed;
+            pointer-events: none;
+            text-decoration: none;
+        }
+
+        .edit-icon {
+            color: var(--text-grey);
+            margin-left: 8px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: color 0.2s;
+        }
+        .edit-icon:hover { color: var(--primary-blue); }
+        .edit-icon.disabled {
+            color: #e0e0e0;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        /* --- Pagination --- */
+        .pagination {
+            padding: 12px 20px;
+            background: #fff;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 15px;
+            font-size: 13px;
+            border-top: 1px solid var(--border-color);
+            color: var(--text-grey);
+        }
+        .page-link { color: var(--primary-blue); cursor: pointer; font-weight: 600; }
+
+        /* --- Modals --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            backdrop-filter: blur(2px);
+        }
+
+        .modal-content {
+            background: white;
+            width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+            animation: modalFadeIn 0.3s ease-out;
+        }
+
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .modal-header {
+            padding: 15px 20px;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text-dark);
+            background: #fcfcfc;
+            border-radius: 8px 8px 0 0;
+        }
+
+        .modal-body { padding: 20px; overflow-y: auto; }
+
+        .form-group { margin-bottom: 15px; }
+        
+        .form-label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 12px;
+            color: #555; /* Keeping it simple grey as per standard UI */
+            font-weight: 600;
+        }
+        
+        .form-control {
+            width: 100%;
+            padding: 9px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 14px;
+            transition: border 0.2s;
+        }
+        .form-control:focus { border-color: var(--primary-blue); outline: none; }
+        
+        /* Read Only Style */
+        .form-control:disabled, .form-control[readonly] {
+            background-color: #e9ecef;
+            color: #6c757d;
+            cursor: not-allowed;
+        }
+
+        textarea.form-control { resize: vertical; min-height: 80px; }
+
+        .modal-footer {
+            padding: 15px 20px;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            background: #fcfcfc;
+            border-radius: 0 0 8px 8px;
+        }
+
+        .req { color: #dc3545; margin-left: 2px; }
+
+        /* Specific styling for draggable ghost */
+        .dragging {
+            opacity: 0.5;
+            background: #e9ecef;
+        }
+    </style>
+</head>
+<body>
+
+    <h2>Supplies & Shipping Dashboard</h2>
+
+    <!-- Filters -->
+    <div class="filter-bar">
+        <input type="text" placeholder="Order Id" class="filter-input">
+        <select class="filter-input"><option>Supplies Category</option><option>On-Site Drug</option><option>Maskfit</option></select>
+        <select class="filter-input"><option>Product Name</option></select>
+        <input type="text" placeholder="Client" class="filter-input">
+        <input type="text" placeholder="Location" class="filter-input">
+        <select class="filter-input"><option>Status</option><option>Confirmed</option><option>Ordered</option></select>
+        
+        <button class="btn btn-primary"><i class="fas fa-search"></i> Search</button>
+        <button class="btn btn-clear">Clear Filters</button>
+        <button class="btn btn-primary" onclick="openNewOrderModal()"><i class="fas fa-plus"></i> Place New Order</button>
+    </div>
+
+    <!-- Grid -->
+    <div class="grid-wrapper">
+        <div class="grid-scroll">
+            <table id="gridTable">
+                <thead id="gridHead">
+                    <!-- Headers injected via JS -->
+                </thead>
+                <tbody id="gridBody">
+                    <!-- Rows injected via JS -->
+                </tbody>
+            </table>
+        </div>
+        <div class="pagination">
+            <span><i class="fas fa-chevron-left"></i> Previous</span>
+            <span>Showing <b>1</b> to <b>100</b> of <b>584</b> entries</span>
+            <span class="page-link">Next <i class="fas fa-chevron-right"></i></span>
+        </div>
+    </div>
+
+    <!-- UPDATE MODAL -->
+    <div id="updateModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">Update Order</div>
+            <div class="modal-body">
+                <form id="updateForm">
+                    <div class="form-group">
+                        <label class="form-label">Status<span class="req">*</span></label>
+                        <select class="form-control" id="upd_status">
+                            <option value="Confirmed">Confirmed</option>
+                            <option value="Shipped">Shipped</option>
+                            <option value="Delivered">Delivered</option>
+                            <option value="Cancelled">Cancelled</option>
+                            <option value="Ordered">Ordered</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Vendor<span class="req">*</span></label>
+                        <input type="text" class="form-control" id="upd_vendor" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Product Price<span class="req">*</span></label>
+                        <input type="text" class="form-control" id="upd_price" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Shipping Fee</label>
+                        <input type="text" class="form-control" id="upd_shipping">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Tracking No.</label>
+                        <input type="text" class="form-control" id="upd_tracking" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Supplies Category<span class="req">*</span></label>
+                        <input type="text" class="form-control" id="upd_category" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Product Name<span class="req">*</span></label>
+                        <input type="text" class="form-control" id="upd_product" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Candidate Name</label>
+                        <input type="text" class="form-control" id="upd_candidate" readonly>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('updateModal')">Cancel</button>
+                <button class="btn btn-primary">Update</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NEW ORDER MODAL -->
+    <div id="newOrderModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">Place New Order</div>
+            <div class="modal-body">
+                <form>
+                    <!-- Requested: Candidate Name Added -->
+                    <div class="form-group">
+                        <label class="form-label">Candidate Name</label>
+                        <input type="text" class="form-control" placeholder="Enter candidate name">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Supplies Category<span class="req">*</span></label>
+                        <select class="form-control">
+                            <option>On-Site Drug</option>
+                            <option>Maskfit</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Product Name<span class="req">*</span></label>
+                        <select class="form-control">
+                            <option>5 Panel Drug</option>
+                            <option>7 Panel Drug</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Units (each unit contains '')<span class="req">*</span></label>
+                        <input type="text" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Location<span class="req">*</span></label>
+                        <select class="form-control">
+                            <option>Select Location</option>
+                            <option>Pune</option>
+                            <option>India</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Shipping Address<span class="req">*</span></label>
+                        <textarea class="form-control"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Notes</label>
+                        <textarea class="form-control"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Vendor<span class="req">*</span></label>
+                        <input type="text" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Product Price</label>
+                        <input type="text" class="form-control" value="13.6" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Shipping Fee</label>
+                        <input type="text" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Tracking No</label>
+                        <input type="text" class="form-control">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('newOrderModal')">Cancel</button>
+                <button class="btn btn-primary">Place Order</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. Data Definition ---
+        // Defining columns with keys to handle reordering
+        let columns = [
+            { key: 'id', label: 'Order Id', width: '180px' },
+            { key: 'cat', label: 'Supplies Category', width: '150px' },
+            { key: 'prod', label: 'Product Name', width: '150px' },
+            { key: 'units', label: 'Units', width: '80px' },
+            { key: 'client', label: 'Client', width: '120px' },
+            { key: 'cand', label: 'Candidate Name', width: '150px' },
+            { key: 'loc', label: 'Location', width: '100px' },
+            { key: 'addr', label: 'Shipping Address', width: '200px' },
+            { key: 'date', label: 'Ordered Date', width: '120px' },
+            { key: 'note', label: 'Client Notes', width: '150px' },
+            { key: 'status', label: 'Status', width: '120px' },
+            { key: 'update', label: 'Update Order', width: '100px' },
+            { key: 'vendor', label: 'Vendor', width: '120px' },
+            { key: 'price', label: 'Product Price', width: '100px' },
+            { key: 'ship', label: 'Shipping Fee', width: '100px' },
+            { key: 'track', label: 'Tracking No.', width: '120px' },
+            { key: 'by', label: 'Ordered/Updated By', width: '160px' }
+        ];
+
+        const orders = [
+            { id: 'ODRGT-202511-ShYWtA', cat: 'On-Site Drug', prod: '5 Panel Drug', units: '7 items', client: 'AutoRedesign', cand: 'John Doe', loc: 'India', addr: 'test street', date: '11/02/2025', note: 'note', status: 'Cancelled', vendor: 'Automation', price: '13.6', ship: '111', track: '888888', by: 'Staging Res' },
+            { id: 'ODRGT-202511-iNjTM4', cat: 'On-Site Drug', prod: '5 Panel Drug', units: '4 items', client: 'AutoRedesign', cand: '', loc: 'pune', addr: 'RRRRRRRR', date: '11/02/2025', note: 'UVWWWW', status: 'Delivered', vendor: 'Automation', price: '13.6', ship: '5', track: '1234', by: 'Staging Res' },
+            { id: 'ODRGT-202511-871V0b', cat: 'On-Site Drug', prod: '5 Panel Drug', units: '5 items', client: 'AutoRedesign', cand: '', loc: 'pune', addr: 'ABCD', date: '11/02/2025', note: 'XYZ', status: 'Confirmed', vendor: 'Automation', price: '13.6', ship: '8', track: '12346789', by: 'Staging Res' },
+            { id: 'ODRGT-202510-lhrKlz', cat: 'Maskfit', prod: 'N95 Mask', units: '7 kits', client: 'AutoRedesign', cand: 'Jane Smith', loc: 'Drug1', addr: 'test street', date: '10/30/2025', note: 'note', status: 'Ordered', vendor: 'qwerty', price: '6.23', ship: '-', track: '-', by: 'redesign auto' },
+            { id: 'ODRGT-202510-IcS3Sn', cat: 'On-Site Drug', prod: '5 Panel Drug', units: '7 items', client: 'AutoRedesign', cand: 'Should Be Empty', loc: 'India', addr: 'test street', date: '10/30/2025', note: 'note', status: 'Shipped', vendor: 'Automation', price: '13.6', ship: '-', track: '-', by: 'redesign auto' },
+            { id: 'ODRGT-202510-AqmMh', cat: 'Maskfit', prod: 'Fit Kit', units: '5 items', client: 'AutoRedesign', cand: 'Mike Ross', loc: 'pune', addr: 'ABCD', date: '10/30/2025', note: 'XYZ', status: 'Ordered', vendor: 'Automation', price: '13.6', ship: '-', track: '-', by: 'Staging Res' }
+        ];
+
+        // --- 2. Rendering Logic ---
+
+        function renderGrid() {
+            const thead = document.getElementById('gridHead');
+            const tbody = document.getElementById('gridBody');
+            
+            // Clear current
+            thead.innerHTML = '';
+            tbody.innerHTML = '';
+
+            // 2a. Render Headers
+            const trHead = document.createElement('tr');
+            columns.forEach((col, index) => {
+                const th = document.createElement('th');
+                th.innerText = col.label;
+                th.style.width = col.width;
+                th.draggable = true; // Enable Drag
+                th.dataset.colIndex = index;
+                
+                // Drag Events
+                th.addEventListener('dragstart', dragStart);
+                th.addEventListener('dragover', dragOver);
+                th.addEventListener('drop', drop);
+                
+                // Resizer Handle
+                const resizer = document.createElement('div');
+                resizer.classList.add('resizer');
+                resizer.addEventListener('mousedown', initResize);
+                
+                th.appendChild(resizer);
+                trHead.appendChild(th);
+            });
+            thead.appendChild(trHead);
+
+            // 2b. Render Body
+            orders.forEach(order => {
+                const tr = document.createElement('tr');
+                
+                // Logic Checks
+                const isMaskfit = order.cat === 'Maskfit';
+                const isCancelled = order.status === 'Cancelled';
+                const isOrdered = order.status === 'Ordered';
+                
+                // Iterate through columns based on current order
+                columns.forEach(col => {
+                    const td = document.createElement('td');
+                    
+                    // Special Cell Rendering
+                    if (col.key === 'cand') {
+                        // Rule: If not Maskfit, Candidate Name is blank
+                        td.innerText = isMaskfit ? order.cand : '-';
+                    } 
+                    else if (col.key === 'status') {
+                        td.innerHTML = `<span class="status-badge status-${order.status.toLowerCase()}">${order.status}</span>`;
+                    }
+                    else if (col.key === 'update') {
+                        const cls = isCancelled ? 'action-link disabled' : 'action-link';
+                        td.innerHTML = `<a class="${cls}" onclick="openUpdateModal('${order.id}')">Update</a>`;
+                    }
+                    else if (col.key === 'ship') {
+                        const disabledCls = (isOrdered || isCancelled) ? 'disabled' : '';
+                        td.innerHTML = `${order.ship} <i class="fas fa-pencil-alt edit-icon ${disabledCls}"></i>`;
+                    }
+                    else {
+                        td.innerText = order[col.key];
+                    }
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            });
+        }
+
+        // --- 3. Drag & Drop (Reordering) Logic ---
+        let dragSrcEl = null;
+
+        function dragStart(e) {
+            dragSrcEl = this;
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/html', this.innerHTML);
+            this.classList.add('dragging');
+        }
+
+        function dragOver(e) {
+            if (e.preventDefault) e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            return false;
+        }
+
+        function drop(e) {
+            if (e.stopPropagation) e.stopPropagation();
+            
+            // Swap columns in data array
+            if (dragSrcEl !== this) {
+                const srcIdx = parseInt(dragSrcEl.dataset.colIndex);
+                const targetIdx = parseInt(this.dataset.colIndex);
+                
+                // Move element in array
+                const temp = columns[srcIdx];
+                columns.splice(srcIdx, 1);
+                columns.splice(targetIdx, 0, temp);
+
+                // Re-render
+                renderGrid();
+            }
+            return false;
+        }
+
+        // --- 4. Column Resizing Logic ---
+        let startX, startWidth, resizableCol;
+
+        function initResize(e) {
+            e.preventDefault(); // Prevent drag init
+            resizableCol = e.target.parentElement;
+            startX = e.pageX;
+            startWidth = resizableCol.offsetWidth;
+            window.addEventListener('mousemove', doResize);
+            window.addEventListener('mouseup', stopResize);
+            e.target.classList.add('resizing');
+        }
+
+        function doResize(e) {
+            const newWidth = startWidth + (e.pageX - startX);
+            resizableCol.style.width = newWidth + 'px';
+            
+            // Update state width so it persists on reorder
+            const idx = resizableCol.dataset.colIndex;
+            columns[idx].width = newWidth + 'px';
+        }
+
+        function stopResize(e) {
+            window.removeEventListener('mousemove', doResize);
+            window.removeEventListener('mouseup', stopResize);
+            if(resizableCol) {
+                 const resizer = resizableCol.querySelector('.resizer');
+                 if(resizer) resizer.classList.remove('resizing');
+            }
+        }
+
+        // --- 5. Modal Logic ---
+        function openNewOrderModal() {
+            document.getElementById('newOrderModal').style.display = 'flex';
+        }
+
+        function openUpdateModal(orderId) {
+            const order = orders.find(o => o.id === orderId);
+            if(!order) return;
+
+            // Populate
+            document.getElementById('upd_status').value = order.status;
+            document.getElementById('upd_vendor').value = order.vendor;
+            document.getElementById('upd_price').value = order.price;
+            document.getElementById('upd_shipping').value = order.ship;
+            document.getElementById('upd_tracking').value = order.track;
+            document.getElementById('upd_category').value = order.cat;
+            document.getElementById('upd_product').value = order.prod;
+            
+            // Rule: Hide candidate name here too if not maskfit? Or just show empty?
+            // User said "If Supply Category ≠ 'Maskfit', then Candidate Name should remain blank"
+            document.getElementById('upd_candidate').value = (order.cat === 'Maskfit') ? order.cand : '';
+
+            document.getElementById('updateModal').style.display = 'flex';
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+        }
+
+        window.onclick = function(event) {
+            if (event.target.className === 'modal-overlay') {
+                event.target.style.display = "none";
+            }
+        }
+
+        // Init
+        renderGrid();
+
+    </script>
+</body>
+</html>
